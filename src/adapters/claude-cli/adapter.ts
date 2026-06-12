@@ -44,11 +44,15 @@ export class ClaudeCliStatuslineAdapter implements TargetAdapter {
    *  off only when it positively detects an older CLI. See cliVersion.ts. */
   spinnerVerbsSupported = true;
 
-  /** @param settingsPath absolute path to ~/.claude/settings.json. The home
-   *  dir (for ~/.vibe-ads) is its grandparent (<home>/.claude/settings.json). */
-  constructor(settingsPath: string) {
+  /** @param settingsPath absolute path to <config-dir>/settings.json.
+   *  @param home the real OS home dir, where ~/.vibe-ads (OUR script + ad
+   *  cache) lives. Defaults to the settings path's grandparent — correct for
+   *  the default ~/.claude/settings.json — but callers MUST pass homedir()
+   *  explicitly when settings.json is relocated via CLAUDE_CONFIG_DIR, else
+   *  ~/.vibe-ads would be mislocated relative to where cliSync writes it. */
+  constructor(settingsPath: string, home?: string) {
     this.settings = resolve(settingsPath);
-    this.home = dirname(dirname(this.settings));
+    this.home = home ? resolve(home) : dirname(dirname(this.settings));
   }
 
   private backupPath(): string { return this.settings + ".vibe-ads-backup"; }

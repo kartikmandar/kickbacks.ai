@@ -476,6 +476,29 @@ describe("ClaudeCliStatuslineAdapter", () => {
     expect(readFileSync(settings, "utf8")).toBe(after1);
   });
 
+  it("anchors ~/.vibe-ads at the explicit home, not the settings-path grandparent", () => {
+    // settings.json lives in a config dir OUTSIDE the real home (e.g. a
+    // CLAUDE_CONFIG_DIR pointed at /srv/...). ~/.vibe-ads is OURS and must
+    // stay at the real home regardless of where settings.json was relocated.
+    const realHome = tmp();
+    const cfg = join(tmp(), "claude-work");
+    mkdirSync(cfg, { recursive: true });
+    const settings = join(cfg, "settings.json");
+    writeFileSync(settings, '{ "model": "opus" }');
+
+    const a = new ClaudeCliStatuslineAdapter(settings, realHome);
+    expect(a.applyPatch(P).ok).toBe(true);
+
+    // The statusline script is installed under the REAL home's ~/.vibe-ads…
+    const script = join(realHome, ".vibe-ads", "vibe-ads-statusline.mjs");
+    expect(existsSync(script)).toBe(true);
+    // …and the rendered script points cli-ad.json at that same home.
+    expect(readFileSync(script, "utf8"))
+      .toContain(join(realHome, ".vibe-ads", "cli-ad.json"));
+    // The settings-path grandparent must NOT have received a .vibe-ads dir.
+    expect(existsSync(join(cfg, "..", ".vibe-ads"))).toBe(false);
+  });
+
   it("applyPatch installs BOTH statusLine AND spinnerVerbs when supported", () => {
     // The CLI adapter writes two surfaces: statusLine (OSC 8 clickable
     // hyperlink) and spinnerVerbs (the ad text in the thinking-shimmer verb
