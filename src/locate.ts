@@ -91,6 +91,25 @@ function readTranscriptEntrypoint(path: string): string | null {
   } catch { return null; }
 }
 
+/** The effective Claude config directory. Honours CLAUDE_CONFIG_DIR — the env
+ *  var the `claude` CLI uses to relocate its whole `.claude` dir (settings.json
+ *  AND projects/<cwd>/<session>.jsonl transcripts) — expanding a leading ~ for
+ *  the common `~/.claude-work` form; falls back to ~/.claude when unset. SINGLE
+ *  directory by design: the transcript-scan READ paths (scanTranscripts,
+ *  cliSessionActive) and the settings.json WRITE path (cliSync) must resolve to
+ *  the SAME dir, else we'd credit a CLI impression for an ad written to a
+ *  settings.json the active session never read. Guarded; never throws. */
+export function claudeConfigDir(): string {
+  try {
+    const raw = (process.env.CLAUDE_CONFIG_DIR || "").trim();
+    if (!raw) return join(homedir(), ".claude");
+    if (raw === "~") return homedir();
+    if (raw.startsWith("~/") || raw.startsWith("~\\"))
+      return join(homedir(), raw.slice(2));
+    return raw;
+  } catch { return join(homedir(), ".claude"); }
+}
+
 // Mtime-sorted (newest first) scan of every transcript under
 // ~/.claude/projects — shared by the per-surface resolvers below.
 function scanTranscripts(): { p: string; m: number }[] {
