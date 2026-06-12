@@ -29,6 +29,7 @@ import { registerDiagnoseCommand } from "./activation/diagnose";
 import { setupDesyncDetector, type DesyncState } from "./activation/desyncDetector";
 import { shouldReassert } from "./reassert";
 import { registerCommands, restoreCodexSafe } from "./activation/commands";
+import { clearAdRotationOnKill } from "./activation/adRotation";
 import { setupEarningsRefresh } from "./activation/earningsRefresh";
 import { setupWebviewInjection, type WebviewInjectionResult }
   from "./activation/webviewInjection";
@@ -561,6 +562,13 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         adapter.restore();
         restoreCodexSafe(codexAdapter);
         actx.cliStatus?.restore();
+        // #48: drop the held ad so the campaign scope on BOTH the standalone
+        // killswitch poll (ad?.campaignId) and refreshPortfolio's piggybacked
+        // verdict (activeAdRef.campaignId) reverts to global. Without this a
+        // confirmed CAMPAIGN-scoped kill re-confirms its own dead campaign every
+        // cycle (the piggyback keeps the standalone poll standing down) and the
+        // install never recovers without a window reload.
+        clearAdRotationOnKill();
         statusBar.set({ kind: "killed" });
         return;
       }
