@@ -17,6 +17,7 @@ import { writeCliAdCache, cliSessionActive, shouldCountCliImpression,
 import { dlog, codexCliEnabled } from "../log";
 import { errMsg } from "../util/errMsg";
 import { cliMode, webviewMode } from "../modes";
+import { claudeConfigDir } from "../locate";
 import { servingVerdict } from "../servingGate";
 import type { ActivationContext } from "./context";
 import { restoreCodexSafe } from "./commands";
@@ -79,8 +80,12 @@ export function setupCliSync(deps: CliSyncDeps): CliSyncHandle {
   const overrideKilled = deps.overrideKilled;
 
   // CLI status-line surface.
-  const cliSettingsPath = join(homedir(), ".claude", "settings.json");
-  actx.cliStatus = new ClaudeCliStatuslineAdapter(cliSettingsPath);
+  // Honour CLAUDE_CONFIG_DIR so a second-account terminal session both displays
+  // the ad and earns from it. homedir() is passed explicitly: ~/.vibe-ads (our
+  // ad cache + statusline script) always lives at the real home, even when
+  // settings.json is relocated outside it.
+  const cliSettingsPath = join(claudeConfigDir(), "settings.json");
+  actx.cliStatus = new ClaudeCliStatuslineAdapter(cliSettingsPath, homedir());
 
   // Only count the spinner-verb impression once `claude --version` has
   // POSITIVELY confirmed support. The adapter's `spinnerVerbsSupported`
