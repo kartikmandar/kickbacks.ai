@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { homedir, release } from "node:os";
 import { join } from "node:path";
 import { existsSync, unlinkSync } from "node:fs";
-import { locateClaudeCode, locateClaudeCodeLog, locateClaudeCliLog } from "./locate";
+import { locateClaudeCode, locateClaudeCodeLog, locateClaudeCliLog, claudeConfigDir } from "./locate";
 import { ClaudeCodeAdapter } from "./adapters/claude-code/adapter";
 import { CodexAdapter } from "./adapters/codex/adapter";
 import { ClaudeCliStatuslineAdapter } from "./adapters/claude-cli/adapter";
@@ -340,7 +340,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       // serving is intentionally NOT brought up on this path.
       try {
         actx.cliStatus = new ClaudeCliStatuslineAdapter(
-          join(homedir(), ".claude", "settings.json"));
+          join(claudeConfigDir(), "settings.json"), homedir());
         const r = actx.cliStatus.restore();
         dlog("ext", "cli.strandRestore", { restored: r.restored });
       } catch { /* best-effort; never disturb the early return */ }
