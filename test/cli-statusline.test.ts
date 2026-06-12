@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { ClaudeCliStatuslineAdapter }
   from "../src/adapters/claude-cli/adapter";
 import { upsertStatusLine, upsertSpinnerVerbs, parseable, readTopLevel }
@@ -231,6 +231,30 @@ describe("cliSessionActive", () => {
     writeFileSync(join(proj, "sdk.jsonl"), taggedRec("sdk-ts"));
     writeFileSync(join(proj, "desktop.jsonl"), taggedRec("desktop"));
     expect(cliSessionActive(Date.now(), FRESH_MS, root)).toBe(false);
+  });
+});
+
+describe("cliSessionActive — CLAUDE_CONFIG_DIR", () => {
+  afterEach(() => { delete process.env.CLAUDE_CONFIG_DIR; });
+
+  it("scans <CLAUDE_CONFIG_DIR>/projects when root is omitted", () => {
+    const cfg = tmp();
+    const proj = join(cfg, "projects", "p1"); mkdirSync(proj, { recursive: true });
+    writeFileSync(join(proj, "s.jsonl"), taggedRec("cli"));
+    process.env.CLAUDE_CONFIG_DIR = cfg;
+    // No `root` arg → the default must resolve via claudeConfigDir().
+    expect(cliSessionActive(Date.now(), FRESH_MS)).toBe(true);
+  });
+
+  it("ignores the real ~/.claude when CLAUDE_CONFIG_DIR points elsewhere", () => {
+    // An EMPTY override dir (no projects/) → no active session, regardless of
+    // whatever lives under the real ~/.claude/projects (this suite does not mock
+    // homedir, and a live dev session may have recent transcripts there).
+    // Deterministically proves the default root follows CLAUDE_CONFIG_DIR, not
+    // ~/.claude — and is a reliable red without the fix.
+    const cfg = tmp(); // fresh temp dir, no projects/ subdir
+    process.env.CLAUDE_CONFIG_DIR = cfg;
+    expect(cliSessionActive(Date.now(), FRESH_MS)).toBe(false);
   });
 });
 

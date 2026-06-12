@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync,
          statSync } from "node:fs";
-import { transcriptEntrypoint } from "../../locate";
+import { transcriptEntrypoint, claudeConfigDir } from "../../locate";
 
 /** Ad considered fresh for 10 minutes after the extension last wrote it. */
 export const FRESH_MS = 10 * 60 * 1000;
@@ -62,7 +62,7 @@ export function readCliAdCache(home: string): CliAd | null {
  *  SAME set: "cli" | untagged, mirroring locateClaudeCliLog).
  *  `root` overridable for tests. Never throws. */
 export function cliSessionActive(
-  now: number, windowMs: number, root = join(homedir(), ".claude", "projects"),
+  now: number, windowMs: number, root = join(claudeConfigDir(), "projects"),
 ): boolean {
   try {
     if (!existsSync(root)) return false;
