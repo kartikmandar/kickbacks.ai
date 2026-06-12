@@ -38,6 +38,7 @@ beforeEach(() => {
   delete process.env.KICKBACKS_CC_LOG;
   delete process.env.VIBE_ADS_CC_LOG;
   delete process.env.KICKBACKS_CLI_LOG;
+  delete process.env.CLAUDE_CONFIG_DIR;
   freshHome();
 });
 
@@ -172,6 +173,18 @@ describe("locateClaudeCliLog", () => {
     const f = join(d, "explicit.jsonl");
     writeFileSync(f, rec("cli"), "utf8");
     process.env.KICKBACKS_CLI_LOG = f;
+    expect(locateClaudeCliLog()).toBe(f);
+  });
+
+  it("honours CLAUDE_CONFIG_DIR — scans <dir>/projects, not ~/.claude", () => {
+    // A CLI transcript under the DEFAULT ~/.claude/projects must be ignored…
+    const def = projDir(h.home);
+    writeFileSync(join(def, "default.jsonl"), rec("cli"), "utf8");
+    // …in favour of one under the override dir's projects/.
+    const cfg = mkdtempSync(join(tmpdir(), "vibe-ads-cfg-"));
+    const od = join(cfg, "projects", "p1"); mkdirSync(od, { recursive: true });
+    const f = join(od, "work.jsonl"); writeFileSync(f, rec("cli"), "utf8");
+    process.env.CLAUDE_CONFIG_DIR = cfg;
     expect(locateClaudeCliLog()).toBe(f);
   });
 });

@@ -110,10 +110,11 @@ export function claudeConfigDir(): string {
   } catch { return join(homedir(), ".claude"); }
 }
 
-// Mtime-sorted (newest first) scan of every transcript under
-// ~/.claude/projects — shared by the per-surface resolvers below.
+// Mtime-sorted (newest first) scan of every transcript under the effective
+// Claude config dir's projects/ (claudeConfigDir() — CLAUDE_CONFIG_DIR or
+// ~/.claude) — shared by the per-surface resolvers below.
 function scanTranscripts(): { p: string; m: number }[] {
-  const root = join(homedir(), ".claude", "projects");
+  const root = join(claudeConfigDir(), "projects");
   if (!existsSync(root)) return [];
   const cands: { p: string; m: number }[] = [];
   for (const proj of readdirSync(root)) {
