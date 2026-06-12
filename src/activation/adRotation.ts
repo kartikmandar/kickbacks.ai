@@ -226,6 +226,18 @@ export function clearAdRotationOnSignOut(): void {
   try { liveClear?.(); } catch { /* best-effort */ }
 }
 
+/** Clear the live rotation's ad state on a CONFIRMED kill — see clearAds().
+ *  A campaign-scoped confirmed kill otherwise wedges the install: the held ad's
+ *  campaign scopes BOTH the standalone /v1/killswitch poll AND refreshPortfolio's
+ *  piggybacked verdict, while canPatch() blocks the rotation that would swap it,
+ *  so every poll re-confirms the same dead campaign forever (#48). Dropping the
+ *  ad reverts both scopes to global, so a global-clear becomes detectable and
+ *  the always-armed 60s refresh re-serves. Safe no-op when rotation never set up
+ *  (boot-time kill, handled by KILL_CONFIRMED_KEY). Never throws. */
+export function clearAdRotationOnKill(): void {
+  try { liveClear?.(); } catch { /* best-effort */ }
+}
+
 /** The state object plus a `refreshNow` trigger. `refreshNow(force)` runs a
  *  portfolio refresh immediately (used by the sign-in handler to swap demo ads
  *  for real, user-crediting ones without waiting for the 60s timer). */

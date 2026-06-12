@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { Loopback, type LoopbackAdPayload } from "../src/loopback";
 import { PortfolioClient, type PatchAd,
   type PortfolioResponse } from "../src/portfolio/client";
-import { setupAdRotation, clearAdRotationOnSignOut,
+import { setupAdRotation, clearAdRotationOnSignOut, clearAdRotationOnKill,
   type AdRotationDeps } from "../src/activation/adRotation";
 
 const AD_LINEAR: PatchAd = {
@@ -349,6 +349,45 @@ describe("sign-out clear (audit #20)", () => {
       handle.clear();
       token = null;                   // signed out now
       await handle.refreshNow(false); // the 60s refresh-timer path
+      expect(adRef.current?.adId).toBe("ad-railway");
+      expect(handle.adQueue).toHaveLength(2);
+      expect(handle.rotationTimer).not.toBeNull();
+    } finally { timers.forEach((t) => clearInterval(t)); }
+  });
+});
+
+describe("confirmed-kill clear (#48)", () => {
+  it("clearAdRotationOnKill() reaches the live rotation, nulls BOTH ad refs, empties the queue", () => {
+    const { deps, timers, adRef, activeAdRef, sessionSet } =
+      mkRotationDeps({ initialAd: AD_LINEAR });
+    try {
+      const handle = setupAdRotation(deps, mkResp([AD_LINEAR, AD_RAILWAY]));
+      expect(handle.rotationTimer).not.toBeNull(); // 2 ads ⇒ rotation armed
+
+      clearAdRotationOnKill();
+
+      expect(handle.adQueue).toEqual([]);
+      expect(handle.rotationTimer).toBeNull();
+      // adRef = the standalone checkKill scope; activeAdRef = refreshPortfolio's
+      // piggyback scope. BOTH must revert to global or the dead campaign keeps
+      // re-confirming the kill (#48).
+      expect(adRef.current).toBeNull();
+      expect(activeAdRef.current).toBeNull();
+      expect(sessionSet).toHaveBeenCalledWith({ hasAd: false });
+    } finally { timers.forEach((t) => clearInterval(t)); }
+  });
+
+  it("after the kill clear, the next portfolio refresh re-serves (in-session recovery)", async () => {
+    const { deps, timers, adRef } = mkRotationDeps({
+      initialAd: AD_LINEAR, token: () => "tok",
+      fetchPortfolio: async () => mkResp([AD_RAILWAY, AD_WARP]) });
+    try {
+      const handle = setupAdRotation(deps, mkResp([AD_LINEAR]));
+      clearAdRotationOnKill();
+      expect(adRef.current).toBeNull();
+      // The always-armed 60s refresh re-populates after the posture clears —
+      // exactly the reload-style recovery, in-session.
+      await handle.refreshNow(false);
       expect(adRef.current?.adId).toBe("ad-railway");
       expect(handle.adQueue).toHaveLength(2);
       expect(handle.rotationTimer).not.toBeNull();
